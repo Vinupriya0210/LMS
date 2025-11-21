@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Teacher Dashboard</title>
+  <script>
+    const token = localStorage.getItem("token");
+    const headers = { "Authorization": token, "Content-Type": "application/json" };
+
+    // ---------------- Classes ----------------
+    async function createClass() {
+      const body = {
+        title: document.getElementById("classTitle").value,
+        description: document.getElementById("classDesc").value
+      };
+      const res = await fetch("http://localhost:4000/api/classes", {
+        method: "POST", headers, body: JSON.stringify(body)
+      });
+      document.getElementById("result").innerHTML =
+        JSON.stringify(await res.json(), null, 2);
+    }
+
+    // ---------------- Videos ----------------
+    async function uploadVideo() {
+      const body = {
+        title: document.getElementById("videoTitle").value,
+        url: document.getElementById("videoUrl").value
+      };
+      const res = await fetch("http://localhost:4000/api/videos", {
+        method: "POST", headers, body: JSON.stringify(body)
+      });
+      document.getElementById("result").innerHTML =
+        JSON.stringify(await res.json(), null, 2);
+    }
+
+    // ---------------- Materials ----------------
+    async function uploadMaterial() {
+      const body = {
+        title: document.getElementById("materialTitle").value,
+        fileUrl: document.getElementById("materialUrl").value
+      };
+      const res = await fetch("http://localhost:4000/api/materials", {
+        method: "POST", headers, body: JSON.stringify(body)
+      });
+      document.getElementById("result").innerHTML =
+        JSON.stringify(await res.json(), null, 2);
+    }
+
+    // ---------------- Quiz Builder ----------------
+    let quiz = { title: "", questions: [], endTime: "" };
+    let currentIndex = 0;
+    let totalQuestions = 0;
+
+    function startAddingQuestions() {
+      quiz.title = document.getElementById("quizTitle").value;
+      quiz.endTime = document.getElementById("endTime").value;
+      totalQuestions = parseInt(document.getElementById("numQuestions").value);
+
+      if (!quiz.title || !totalQuestions || !quiz.endTime) {
+        alert("Please enter quiz title, number of questions, and end time.");
+        return;
+      }
+
+      document.getElementById("questionForm").innerHTML = "";
+      currentIndex = 0;
+      showQuestionForm();
+    }
+
+    function showQuestionForm() {
+      const formDiv = document.getElementById("questionForm");
+      formDiv.innerHTML = `
+        <h3>Question ${currentIndex + 1} of ${totalQuestions}</h3>
+        <label>Question:</label>
+        <input type="text" id="qText"><br><br>
+        <label>Option A:</label><input type="text" id="optA"><br>
+        <label>Option B:</label><input type="text" id="optB"><br>
+        <label>Option C:</label><input type="text" id="optC"><br>
+        <label>Option D:</label><input type="text" id="optD"><br>
+        <label>Correct Answer (A/B/C/D or text):</label>
+        <input type="text" id="correctAns"><br><br>
+        <button onclick="saveQuestion()">Save Question</button>
+      `;
+    }
+
+    function saveQuestion() {
+      const text = document.getElementById("qText").value;
+      const opts = [
+        document.getElementById("optA").value,
+        document.getElementById("optB").value,
+        document.getElementById("optC").value,
+        document.getElementById("optD").value
+      ];
+      let ans = document.getElementById("correctAns").value.trim();
+
+      const map = { A: opts[0], B: opts[1], C: opts[2], D: opts[3] };
+      if (map[ans.toUpperCase()]) ans = map[ans.toUpperCase()];
+
+      if (!text || !ans) {
+        alert("Question text and correct answer required.");
+        return;
+      }
+
+      quiz.questions.push({
+        text, type: "mcq", options: opts, correctAnswer: ans
+      });
+
+      currentIndex++;
+      if (currentIndex < totalQuestions) {
+        showQuestionForm();
+      } else {
+        document.getElementById("questionForm").innerHTML =
+          "<h4>All questions added!</h4>";
+        document.getElementById("saveQuizBtn").style.display = "inline-block";
+      }
+    }
+
+    async function saveQuiz() {
+      const res = await fetch("http://localhost:4000/api/quizzes", {
+        method: "POST", headers, body: JSON.stringify(quiz)
+      });
+      document.getElementById("result").innerHTML =
+        JSON.stringify(await res.json(), null, 2);
+
+      quiz = { title: "", questions: [], endTime: "" };
+      currentIndex = 0;
+      totalQuestions = 0;
+      document.getElementById("questionForm").innerHTML = "";
+      document.getElementById("saveQuizBtn").style.display = "none";
+    }
+
+    // ---------------- View Quizzes + Results ----------------
+    async function fetchQuizzes() {
+      const res = await fetch("http://localhost:4000/api/quizzes", { headers });
+      const quizzes = await res.json();
+      const content = document.getElementById("result");
+      content.innerHTML = "<h3>Your Quizzes:</h3>";
+
+      quizzes.forEach(q => {
+        const div = document.createElement("div");
+        div.innerHTML = `
+          <b>${q.title}</b> (Deadline: ${new Date(q.endTime).toLocaleString()})<br>
+          <button onclick="viewResults('${q._id}')">View Results</button>
+          <hr>
+        `;
+        content.appendChild(div);
+      });
+    }
+
+    async function viewResults(quizId) {
+      const res = await fetch(`http://localhost:4000/api/quizzes/${quizId}/results`, { headers });
+      const results = await res.json();
+
+      let html = `<h3>Results for Quiz</h3><table border="1" cellpadding="5">
+        <tr><th>Student</th><th>Score</th><th>Submitted At</th></tr>`;
+      results.forEach(r => {
+        html += `<tr>
+          <td>${r.studentId?.username || "Unknown"}</td>
+          <td>${r.score}</td>
+          <td>${new Date(r.submittedAt).toLocaleString()}</td>
+        </tr>`;
+      });
+      html += "</table>";
+      document.getElementById("result").innerHTML = html;
+    }
+  </script>
+</head>
+<body>
+  <h1>👨‍🏫 Teacher Dashboard</h1>
+
+  <!-- Class -->
+  <h2>Create Class</h2>
+  <input id="classTitle" placeholder="Class Title">
+  <input id="classDesc" placeholder="Description">
+  <button onclick="createClass()">Create</button>
+
+  <!-- Video -->
+  <h2>Upload Video</h2>
+  <input id="videoTitle" placeholder="Video Title">
+  <input id="videoUrl" placeholder="Video URL">
+  <button onclick="uploadVideo()">Upload</button>
+
+  <!-- Material -->
+  <h2>Upload Material</h2>
+  <input id="materialTitle" placeholder="Material Title">
+  <input id="materialUrl" placeholder="File URL">
+  <button onclick="uploadMaterial()">Upload</button>
+
+  <!-- Quiz -->
+  <h2>Create Quiz</h2>
+  <input id="quizTitle" placeholder="Quiz Title"><br><br>
+  <label>End Time:</label>
+  <input type="datetime-local" id="endTime"><br><br>
+  <label>Number of Questions:</label>
+  <input type="number" id="numQuestions" min="1" max="20"><br><br>
+  <button onclick="startAddingQuestions()">Start Adding Questions</button>
+  <div id="questionForm"></div>
+  <button id="saveQuizBtn" onclick="saveQuiz()" style="display:none;">Save Quiz</button>
+
+  <!-- View Results -->
+  <h2>Manage Quizzes</h2>
+  <button onclick="fetchQuizzes()">View My Quizzes</button>
+
+  <h3>Result</h3>
+  <div id="result"></div>
+</body>
+</html>

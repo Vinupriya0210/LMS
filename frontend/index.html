@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>LMS - Login/Register</title>
+</head>
+<body>
+  <h1>📚 LMS System</h1>
+
+  <!-- Register User -->
+  <h2>Register</h2>
+  <input type="text" id="regUser" placeholder="Username">
+  <input type="password" id="regPass" placeholder="Password">
+  <select id="regRole">
+    <option value="student">Student</option>
+    <option value="teacher">Teacher</option>
+  </select>
+  <button onclick="register()">Register</button>
+
+  <hr>
+
+  <!-- Login -->
+  <h2>Login</h2>
+  <input type="text" id="logUser" placeholder="Username">
+  <input type="password" id="logPass" placeholder="Password">
+  <button onclick="login()">Login</button>
+
+  <pre id="output"></pre>
+
+  <script>
+    const API = "http://localhost:4000/api"; // backend url
+    let token = localStorage.getItem("token") || "";
+
+    async function register() {
+      const username = document.getElementById("regUser").value;
+      const password = document.getElementById("regPass").value;
+      const role = document.getElementById("regRole").value;
+
+      const res = await fetch(`${API}/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password, role })
+      });
+
+      const data = await res.json();
+      document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function login() {
+      const username = document.getElementById("logUser").value;
+      const password = document.getElementById("logPass").value;
+
+      const res = await fetch(`${API}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+      if (data.token) {
+        token = data.token;
+        localStorage.setItem("token", token);
+        localStorage.setItem("role", data.role);
+
+        alert(" Login successful! Redirecting to " + data.role + " dashboard...");
+
+        if (data.role === "student") {
+          window.location.href = "student.html";
+        } else if (data.role === "teacher") {
+          window.location.href = "teacher.html";
+        }
+      } else {
+        alert("error " + data.error);
+      }
+    }
+  </script>
+</body>
+</html>

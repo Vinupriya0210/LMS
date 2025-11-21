@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Student Dashboard</title>
+  <style>
+    button { margin: 5px; padding: 6px 12px; }
+    #quizArea { margin-top: 20px; }
+    input { margin-right: 5px; }
+    .question { margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <h1>🎓 Student Dashboard</h1>
+
+  <button onclick="fetchClasses()">View Classes</button>
+  <button onclick="fetchVideos()">View Videos</button>
+  <button onclick="fetchMaterials()">View Materials</button>
+  <button onclick="fetchQuizzes()">View Quizzes</button>
+
+  <div id="content"></div>
+  <div id="quizArea"></div>
+
+  <script>
+    const token = localStorage.getItem("token"); // stored at login
+    const headers = { "Authorization": token, "Content-Type": "application/json" };
+
+    let currentQuiz = null;
+    let currentIndex = 0;
+    let studentAnswers = {};
+
+    // -------------------- FETCH DATA --------------------
+    async function fetchClasses() {
+      const res = await fetch("http://localhost:4000/api/classes", { headers });
+      document.getElementById("content").innerHTML =
+        `<pre>${JSON.stringify(await res.json(), null, 2)}</pre>`;
+    }
+
+    async function fetchVideos() {
+      const res = await fetch("http://localhost:4000/api/videos", { headers });
+      document.getElementById("content").innerHTML =
+        `<pre>${JSON.stringify(await res.json(), null, 2)}</pre>`;
+    }
+
+    async function fetchMaterials() {
+      const res = await fetch("http://localhost:4000/api/materials", { headers });
+      document.getElementById("content").innerHTML =
+        `<pre>${JSON.stringify(await res.json(), null, 2)}</pre>`;
+    }
+
+    async function fetchQuizzes() {
+      const res = await fetch("http://localhost:4000/api/quizzes", { headers });
+      const quizzes = await res.json();
+      displayQuizzes(quizzes);
+    }
+
+    // -------------------- DISPLAY QUIZZES --------------------
+    function displayQuizzes(quizzes) {
+      const content = document.getElementById("content");
+      content.innerHTML = "<h3>Available Quizzes:</h3>";
+      quizzes.forEach(q => {
+        const btn = document.createElement("button");
+        btn.textContent = q.title;
+        btn.onclick = () => joinQuiz(q);
+        content.appendChild(btn);
+      });
+    }
+
+    // -------------------- JOIN QUIZ --------------------
+    function joinQuiz(quiz) {
+      currentQuiz = quiz;
+      currentIndex = 0;
+      studentAnswers = {};
+      document.getElementById("quizArea").innerHTML = "";
+      showQuestion();
+    }
+
+    // -------------------- SHOW QUESTION --------------------
+    function showQuestion() {
+      const quizArea = document.getElementById("quizArea");
+      quizArea.innerHTML = "";
+
+      if (!currentQuiz || currentIndex >= currentQuiz.questions.length) {
+        submitQuiz();
+        return;
+      }
+
+      const q = currentQuiz.questions[currentIndex];
+      const div = document.createElement("div");
+      div.className = "question";
+      div.innerHTML = `<b>Q${currentIndex + 1}:</b> ${q.text}<br><br>`;
+
+      q.options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.textContent = opt;
+        btn.onclick = () => {
+          studentAnswers[q._id] = opt;
+          currentIndex++;
+          showQuestion();
+        };
+        div.appendChild(btn);
+      });
+
+      quizArea.appendChild(div);
+    }
+
+    // -------------------- SUBMIT QUIZ --------------------
+    async function submitQuiz() {
+      const res = await fetch(`http://localhost:4000/api/quizzes/${currentQuiz._id}/submit`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ answers: studentAnswers })
+      });
+      const result = await res.json();
+
+      document.getElementById("quizArea").innerHTML =
+        `<h3>${result.message}</h3><p>Your Score: ${result.score}</p>`;
+    }
+  </script>
+</body>
+</html>
